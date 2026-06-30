@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hortus · Dare terra all’invisibile</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--paper:#fffaf2;--ink:#304035;--sage:#71866c;--rose:#b9786c;--line:#ddd0bf}
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(#f9f5ed,#eee3d3);color:var(--ink);font-family:Georgia,"Times New Roman",serif}
+main{max-width:1040px;margin:auto;padding:18px}
+.hidden{display:none!important}
+.panel{background:rgba(255,250,242,.92);border:1px solid var(--line);border-radius:26px;padding:22px;box-shadow:0 14px 40px rgba(73,51,38,.08);margin:18px 0}
+h1{font-size:clamp(42px,9vw,86px);line-height:.92;margin:12px 0;text-align:center}
+h2{font-size:30px;margin:4px 0 12px}
+.lead{font-size:clamp(18px,2.8vw,25px);text-align:center}
+.eyebrow{font:700 12px/1.2 system-ui,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#738071;text-align:center}
+label{display:block;font:700 13px system-ui,sans-serif;margin-top:12px}
+input,textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:14px;background:#fffdf8;color:var(--ink);font:16px Georgia,serif;margin:6px 0 14px}
+textarea{min-height:120px;resize:vertical}
+button{border:0;border-radius:999px;background:var(--ink);color:white;padding:13px 22px;font:800 15px system-ui,sans-serif;cursor:pointer;margin:8px 6px 8px 0}
+button.secondary{background:var(--sage)}
+.note{font:13px/1.5 system-ui,sans-serif;color:#6e756d}
+.feedback{font:700 13px system-ui,sans-serif;margin-top:-8px;margin-bottom:10px}
+.feedback.ok{color:#557a52}.feedback.no{color:#a15a50}
+.grid{display:grid;grid-template-columns:1.04fr .96fr;gap:18px}
+.day-calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-top:12px}
+.day-tile{border:1px solid var(--line);background:#fffdf8;border-radius:15px;padding:10px 6px;min-height:72px;cursor:pointer;color:var(--ink);text-align:left}
+.day-tile.active{background:var(--sage);color:white;border-color:var(--sage)}
+.day-tile .num{font:800 15px system-ui,sans-serif;display:block;margin-bottom:5px}
+.day-tile .water-preview{font:12px/1.25 system-ui,sans-serif;display:block;opacity:.82;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tag{font:700 12px system-ui,sans-serif;display:inline-block;padding:7px 11px;border-radius:999px;background:#e4eadf;width:max-content}
+blockquote{margin:0;border-left:3px solid var(--rose);padding:6px 0 6px 14px;font-size:18px;white-space:pre-wrap}
+.water,.action{background:#edf0e8;padding:14px;border-radius:16px;margin-top:12px}.water{background:#eef5f2}
+.card-img{width:100%;border-radius:18px;border:1px solid var(--line);display:none;max-height:520px;object-fit:cover;margin:12px 0}
+.tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{background:#e8dfd3;color:var(--ink)}.tabs button.active{background:var(--ink);color:white}
+.entry{padding:12px;border:1px solid var(--line);border-radius:15px;background:#fffdf8;margin-bottom:10px}.entry strong{display:block;margin-bottom:4px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:rgba(48,64,53,.96);color:white;padding:13px 18px;border-radius:999px;font:700 14px system-ui,sans-serif;box-shadow:0 14px 34px rgba(48,64,53,.24);opacity:0;pointer-events:none;transition:.28s;z-index:20}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+footer{text-align:center;padding:32px 10px;color:#70776f;font-size:14px}
+@media(max-width:780px){main{padding:12px}.grid{grid-template-columns:1fr}.day-calendar{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<main>
+<div id="toast" class="toast"></div>
+
+<section id="semenzaio" class="panel">
+  <div class="eyebrow">1-31 luglio</div>
+  <h1>Il Semenzaio</h1>
+  <p class="lead"><em>Ogni cammino inizia da un Hortus.</em></p>
+
+  <label for="hortusNameInput">Come desideri chiamare il tuo Hortus?</label>
+  <input id="hortusNameInput" placeholder="Es. Meraki, Casa, Radici, Fiducia...">
+  <div id="nameFeedback" class="feedback"></div>
+
+  <label for="secretWordInput">Scegli una parola custode</label>
+  <input id="secretWordInput" placeholder="Una parola solo tua">
+
+  <label for="intentInput">Che cosa desideri coltivare?</label>
+  <textarea id="intentInput" placeholder="Scrivi l'intento di questo cammino..."></textarea>
+
+  <button id="plantBtn">🌱 Pianta il seme</button>
+
+  <p class="note">Il nome dell'Hortus è unico. La parola custode serve per rientrare da altri dispositivi.</p>
+
+  <hr>
+  <p>Hai già un Hortus?</p>
+  <button id="showLoginBtn" class="secondary">Rientra nel tuo Hortus</button>
+</section>
+
+<section id="login" class="panel hidden">
+  <h1>Rientra nel tuo Hortus</h1>
+
+  <label for="loginHortusName">Nome dell'Hortus</label>
+  <input id="loginHortusName">
+
+  <label for="loginSecretWord">Parola custode</label>
+  <input id="loginSecretWord">
+
+  <button id="loginBtn">🌿 Entra</button>
+  <button id="backToSemenzaioBtn" class="secondary">Torna al Semenzaio</button>
+</section>
+
+<section id="hortus" class="hidden">
+  <div class="panel">
+    <div class="eyebrow">Dare terra all'invisibile</div>
+    <h1 id="hortusTitle">Hortus</h1>
+    <p id="hortusIntent" class="lead"></p>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <p id="dayLine" class="note"></p>
+      <h2 id="phaseTitle"></h2>
+      <p id="phaseText"></p>
+
+      <label>Esplora il cammino</label>
+      <div id="dayCalendar" class="day-calendar"></div>
+      <p class="note">Ogni giorno custodisce la sua Acqua. Puoi aprire una tappa, leggere, tornare.</p>
+    </div>
+
+    <div class="panel">
+      <span class="tag">La carta del giorno</span>
+      <h2 id="cardTitle">Carta non ancora caricata</h2>
+      <img id="cardImage" class="card-img" alt="Carta del giorno">
+      <blockquote id="energy"></blockquote>
+
+      <div class="water">
+        <strong>💧 È il momento di nutrire il tuo seme.</strong>
+        <h3>Acqua del giorno</h3>
+        <p id="waterText"></p>
+      </div>
+
+      <div class="action">
+        <strong>La piccola azione</strong>
+        <p id="actionText"></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="tabs">
+      <button id="tabWrite" class="active">Diario</button>
+      <button id="tabArchive">Il mio Hortus</button>
+    </div>
+
+    <div id="writePane">
+      <label for="reflection">La tua traccia di oggi</label>
+      <textarea id="reflection" placeholder="Che cosa ha ricevuto nutrimento oggi, anche solo di un millimetro?"></textarea>
+      <button id="saveEntryBtn">Custodisci la traccia</button>
+    </div>
+
+    <div id="archivePane" class="hidden">
+      <div id="archiveList"></div>
+    </div>
+  </div>
+</section>
+
+<footer>Dare terra all'invisibile · Un cammino lento verso Madre Terra</footer>
+</main>
+
+<script>
+const SUPABASE_URL = "https://ilzzezplrxmgrlogqhcq.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlsenplenBscnhtZ3Jsb2dxaGNxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI4MjE4NjYsImV4cCI6MjA5ODM5Nzg2Nn0.DiCZUChKkHnVieqf1hYVIXERptv75s-FWkHWp-k2ALY";
+const CONTENT_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vR83yDX7x5xnTEieUhp3srImD0VILKjjn7231S5fT-60CZb2ceO_12p_0srtW0Bsr_jzsqkg2nLUolB/pub?gid=0&single=true&output=csv";
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+let dailyContent = {};
+let selectedDay = 1;
+let currentHortus = null;
+let entriesCache = [];
+
+const phases = [
+  {name:"Semina",from:1,to:1,text:"Il seme viene scelto, nominato e affidato alla terra."},
+  {name:"Radicamento",from:2,to:6,text:"L'invisibile comincia dal basso. Le radici cercano appoggio, nutrimento e direzione."},
+  {name:"Emersione",from:7,to:10,text:"Il germoglio attraversa la soglia. Ciò che era custodito incontra la luce."},
+  {name:"Slancio",from:11,to:16,text:"Il fusto si allunga. L'intenzione diventa continuità, postura e scelta ripetuta."},
+  {name:"Fogliazione",from:17,to:23,text:"Compaiono le foglie. Il progetto impara a respirare, ricevere e trasformare."},
+  {name:"Fioritura",from:24,to:30,text:"Il bocciolo raccoglie il lavoro invisibile. La forma è vicina, ma non va forzata."},
+  {name:"Rivelazione",from:31,to:31,text:"La pianta fiorisce. Non come premio, ma come manifestazione di ciò che è stato coltivato."}
+];
+
+function showToast(message) {
+  const toast = document.getElementById("toast");
+  toast.textContent = message;
+  toast.classList.add("show");
+  setTimeout(() => toast.classList.remove("show"), 2600);
+}
+
+function normalizeName(value) {
+  return value.trim().replace(/\s+/g, " ");
+}
+
+function showSection(id) {
+  ["semenzaio","login","hortus"].forEach(sectionId => {
+    document.getElementById(sectionId).classList.add("hidden");
+  });
+  document.getElementById(id).classList.remove("hidden");
+}
+
+function csvToRows(text) {
+  const rows=[]; let row=[], cell='', quote=false;
+  for(let i=0;i<text.length;i++) {
+    const c=text[i], n=text[i+1];
+    if(c === '"' && quote && n === '"') { cell+='"'; i++; continue; }
+    if(c === '"') { quote=!quote; continue; }
+    if(c === ',' && !quote) { row.push(cell); cell=''; continue; }
+    if((c === '\n' || c === '\r') && !quote) {
+      if(cell || row.length) { row.push(cell); rows.push(row); row=[]; cell=''; }
+      if(c === '\r' && n === '\n') i++;
+      continue;
+    }
+    cell += c;
+  }
+  if(cell || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+
+function normalizeKey(k) {
+  return String(k||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+}
+
+async function loadContent() {
+  try {
+    const res = await fetch(CONTENT_CSV_URL + (CONTENT_CSV_URL.includes("?") ? "&" : "?") + "cb=" + Date.now());
+    const text = await res.text();
+    const rows = csvToRows(text).filter(r => r.some(c => String(c).trim()));
+    const headers = rows.shift().map(normalizeKey);
+    dailyContent = {};
+    rows.forEach(r => {
+      const obj = {};
+      headers.forEach((h,i) => obj[h] = (r[i] || '').trim());
+      const d = Number(obj.giorno);
+      if(d >= 1 && d <= 31) dailyContent[d] = obj;
+    });
+  } catch(e) {
+    console.error(e);
+    showToast("Non riesco a leggere il foglio dei contenuti.");
+  }
+}
+
+function phaseFor(day) {
+  return phases.find(p => day >= p.from && day <= p.to);
+}
+
+function defaultDay() {
+  const today = new Date();
+  const month = today.getMonth() + 1;
+  const day = today.getDate();
+  if(month < 7) return 1;
+  if(month === 7) return Math.min(31, Math.max(1, day));
+  return 31;
+}
+
+function buildDayCalendar() {
+  const container = document.getElementById("dayCalendar");
+  container.innerHTML = "";
+  for(let i=1;i<=31;i++) {
+    const data = dailyContent[i] || {};
+    const tile = document.createElement("button");
+    tile.type = "button";
+    tile.className = "day-tile";
+    tile.dataset.day = i;
+    tile.innerHTML = `<span class="num">${i}</span><span class="water-preview">${data.acqua || "In attesa"}</span>`;
+    tile.onclick = () => renderDay(i);
+    container.appendChild(tile);
+  }
+}
+
+function renderDay(day) {
+  selectedDay = day;
+  const ph = phaseFor(day);
+  const data = dailyContent[day] || {};
+
+  document.getElementById("dayLine").textContent = `Giorno ${day} di 31 · ${day} luglio`;
+  document.getElementById("phaseTitle").textContent = ph.name;
+  document.getElementById("phaseText").textContent = ph.text;
+  document.getElementById("cardTitle").textContent = data.carta || `Carta del ${day} luglio`;
+  document.getElementById("energy").textContent = data.energia || "La lettura intuitiva dell'energia del campo sarà caricata qui.";
+  document.getElementById("waterText").textContent = data.acqua || "L'Acqua del giorno sarà caricata qui.";
+  document.getElementById("actionText").textContent = data.azione || "";
+
+  const img = document.getElementById("cardImage");
+  if(data.immagine) {
+    img.src = data.immagine;
+    img.style.display = "block";
+  } else {
+    img.removeAttribute("src");
+    img.style.display = "none";
+  }
+
+  document.querySelectorAll(".day-tile").forEach(tile => {
+    tile.classList.toggle("active", Number(tile.dataset.day) === day);
+  });
+
+  const entry = entriesCache.find(e => Number(e.day) === day);
+  document.getElementById("reflection").value = entry ? entry.entry || "" : "";
+}
+
+async function hortusNameExists(name) {
+  const { data, error } = await supabaseClient
+    .from("hortus_profiles")
+    .select("hortus_name")
+    .eq("hortus_name", name);
+  if(error) throw error;
+  return data && data.length > 0;
+}
+
+async function createHortus(name, secret, intent) {
+  const { error } = await supabaseClient
+    .from("hortus_profiles")
+    .insert({ hortus_name:name, secret_word:secret, intent:intent });
+  if(error) throw error;
+}
+
+async function loginHortus(name, secret) {
+  const { data, error } = await supabaseClient
+    .from("hortus_profiles")
+    .select("hortus_name,intent")
+    .eq("hortus_name", name)
+    .eq("secret_word", secret)
+    .single();
+  if(error) return null;
+  return data;
+}
+
+async function loadEntries(name) {
+  const { data, error } = await supabaseClient
+    .from("hortus_entries")
+    .select("day,entry,updated_at,created_at")
+    .eq("hortus_name", name)
+    .order("day", { ascending:true });
+  if(error) throw error;
+  return data || [];
+}
+
+async function saveEntry(name, day, entry) {
+  const { error } = await supabaseClient
+    .from("hortus_entries")
+    .upsert({ hortus_name:name, day:day, entry:entry, updated_at:new Date().toISOString() }, { onConflict:"hortus_name,day" });
+  if(error) throw error;
+}
+
+async function enterHortus(profile) {
+  currentHortus = profile;
+  entriesCache = await loadEntries(profile.hortus_name);
+  document.getElementById("hortusTitle").textContent = "Hortus di " + profile.hortus_name;
+  document.getElementById("hortusIntent").textContent = profile.intent ? "Sto coltivando: " + profile.intent : "";
+  showSection("hortus");
+  buildDayCalendar();
+  renderDay(defaultDay());
+}
+
+let nameCheckTimer = null;
+document.getElementById("hortusNameInput").addEventListener("input", () => {
+  clearTimeout(nameCheckTimer);
+  const feedback = document.getElementById("nameFeedback");
+  const name = normalizeName(document.getElementById("hortusNameInput").value);
+  feedback.textContent = "";
+  feedback.className = "feedback";
+  if(!name) return;
+
+  nameCheckTimer = setTimeout(async () => {
+    try {
+      const exists = await hortusNameExists(name);
+      if(exists) {
+        feedback.textContent = "Questo Hortus è già custodito da qualcun altro.";
+        feedback.className = "feedback no";
+      } else {
+        feedback.textContent = "Questo Hortus può essere piantato.";
+        feedback.className = "feedback ok";
+      }
+    } catch(e) {
+      feedback.textContent = "Non riesco a verificare il nome adesso.";
+      feedback.className = "feedback no";
+    }
+  }, 450);
+});
+
+document.getElementById("plantBtn").onclick = async () => {
+  const name = normalizeName(document.getElementById("hortusNameInput").value);
+  const secret = normalizeName(document.getElementById("secretWordInput").value);
+  const intent = document.getElementById("intentInput").value.trim();
+
+  if(!name) { showToast("Dai un nome al tuo Hortus."); return; }
+  if(!secret) { showToast("Scegli una parola custode."); return; }
+  if(!intent) { showToast("Scrivi cosa desideri coltivare."); return; }
+
+  try {
+    const exists = await hortusNameExists(name);
+    if(exists) {
+      showToast("Questo Hortus esiste già.");
+      return;
+    }
+    await createHortus(name, secret, intent);
+    localStorage.setItem("hortus_name", name);
+    localStorage.setItem("hortus_secret", secret);
+    showToast("🌱 Il tuo Hortus è stato piantato.");
+    await enterHortus({ hortus_name:name, intent:intent });
+  } catch(e) {
+    console.error(e);
+    showToast("Non riesco a piantare l'Hortus. Controlla Supabase.");
+  }
+};
+
+document.getElementById("showLoginBtn").onclick = () => showSection("login");
+document.getElementById("backToSemenzaioBtn").onclick = () => showSection("semenzaio");
+
+document.getElementById("loginBtn").onclick = async () => {
+  const name = normalizeName(document.getElementById("loginHortusName").value);
+  const secret = normalizeName(document.getElementById("loginSecretWord").value);
+  if(!name || !secret) { showToast("Inserisci nome Hortus e parola custode."); return; }
+
+  const profile = await loginHortus(name, secret);
+  if(!profile) {
+    showToast("Nome Hortus o parola custode non corretti.");
+    return;
+  }
+
+  localStorage.setItem("hortus_name", name);
+  localStorage.setItem("hortus_secret", secret);
+  await enterHortus(profile);
+};
+
+document.getElementById("saveEntryBtn").onclick = async () => {
+  if(!currentHortus) { showToast("Prima entra nel tuo Hortus."); return; }
+  const text = document.getElementById("reflection").value.trim();
+  if(!text) { showToast("Scrivi una traccia prima di custodire."); return; }
+
+  try {
+    await saveEntry(currentHortus.hortus_name, selectedDay, text);
+    entriesCache = await loadEntries(currentHortus.hortus_name);
+    showToast("🌱 La terra ha accolto questa traccia.");
+  } catch(e) {
+    console.error(e);
+    showToast("Non riesco a custodire la traccia.");
+  }
+};
+
+document.getElementById("tabWrite").onclick = () => {
+  document.getElementById("tabWrite").classList.add("active");
+  document.getElementById("tabArchive").classList.remove("active");
+  document.getElementById("writePane").classList.remove("hidden");
+  document.getElementById("archivePane").classList.add("hidden");
+};
+
+document.getElementById("tabArchive").onclick = () => {
+  document.getElementById("tabArchive").classList.add("active");
+  document.getElementById("tabWrite").classList.remove("active");
+  document.getElementById("archivePane").classList.remove("hidden");
+  document.getElementById("writePane").classList.add("hidden");
+  const box = document.getElementById("archiveList");
+  if(!entriesCache.length) {
+    box.innerHTML = '<p class="note">Non hai ancora custodito tracce.</p>';
+    return;
+  }
+  box.innerHTML = entriesCache.map(entry => {
+    const ph = phaseFor(Number(entry.day));
+    return `<div class="entry"><strong>${entry.day} luglio · ${ph.name}</strong>${entry.entry || ""}<div class="note">${entry.updated_at || entry.created_at || ""}</div></div>`;
+  }).join("");
+};
+
+(async function init() {
+  await loadContent();
+  const storedName = localStorage.getItem("hortus_name");
+  const storedSecret = localStorage.getItem("hortus_secret");
+
+  if(storedName && storedSecret) {
+    const profile = await loginHortus(storedName, storedSecret);
+    if(profile) {
+      await enterHortus(profile);
+      return;
+    }
+  }
+
+  showSection("semenzaio");
+})();
+</script>
+</body>
+</html>
